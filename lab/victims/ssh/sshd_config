@@ -1,0 +1,8 @@
+Port 22
+PermitRootLogin yes
+PasswordAuthentication yes
+ChallengeResponseAuthentication no
+UsePAM yes
+PrintLastLog yes
+LogLevel VERBOSE
+SyslogFacility AUTH

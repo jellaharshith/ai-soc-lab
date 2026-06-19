@@ -1,0 +1,88 @@
+# AI SOC Lab service overlay.
+# Merged at runtime with wazuh-core/single-node/docker-compose.yml via Makefile.
+# LAB_ROOT must be set (handled by Makefile) for build contexts to resolve correctly.
+
+services:
+  # --- P0: generic Ubuntu victim (heartbeat telemetry) ---
+  victim-ubuntu:
+    build:
+      context: ${LAB_ROOT}/lab/victims/ubuntu
+      args:
+        WAZUH_TAG: ${WAZUH_TAG:-v4.14.5}
+    image: ai-soc-lab/victim-ubuntu
+    hostname: victim-ubuntu
+    container_name: victim-ubuntu
+    environment:
+      WAZUH_MANAGER: "wazuh.manager"
+    cap_add:
+      - AUDIT_CONTROL
+    depends_on:
+      - wazuh.manager
+    restart: unless-stopped
+
+  # --- P1: SSH victim (brute force + persistence + privesc attacks) ---
+  victim-ssh:
+    build:
+      context: ${LAB_ROOT}/lab/victims/ssh
+      args:
+        WAZUH_TAG: ${WAZUH_TAG:-v4.14.5}
+    image: ai-soc-lab/victim-ssh
+    hostname: victim-ssh
+    container_name: victim-ssh
+    environment:
+      WAZUH_MANAGER: "wazuh.manager"
+    ports:
+      - "2222:22"   # exposed to host for attack scripts
+    depends_on:
+      - wazuh.manager
+    restart: unless-stopped
+
+  # --- P1: Web victim (SQLi, CMDi, path traversal attacks) ---
+  victim-web:
+    build:
+      context: ${LAB_ROOT}/lab/victims/web
+      args:
+        WAZUH_TAG: ${WAZUH_TAG:-v4.14.5}
+    image: ai-soc-lab/victim-web
+    hostname: victim-web
+    container_name: victim-web
+    environment:
+      WAZUH_MANAGER: "wazuh.manager"
+    ports:
+      - "8080:5000"  # 5000 taken by macOS ControlCenter; host:8080 → container:5000
+    depends_on:
+      - wazuh.manager
+    restart: unless-stopped
+
+  # --- P2–P5: AI SOC analyst service ---
+  ai-service:
+    build:
+      context: ${LAB_ROOT}/ai-service
+    image: ai-soc-lab/ai-service
+    hostname: ai-service
+    container_name: ai-service
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-6}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      OPENSEARCH_URL: https://wazuh.indexer:9200
+      OPENSEARCH_USER: admin
+      OPENSEARCH_PASS: SecretPassword
+      ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+    ports:
+      - "8888:8888"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # reach host Ollama (runs from SSD) at :11434
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock  # for containment actions
+      - ${LAB_ROOT}/lab/wazuh/rules:/app/lab/wazuh/rules
+      - ${LAB_ROOT}/eval:/app/eval
+    depends_on:
+      - wazuh.indexer
+      - wazuh.manager
+    restart: unless-stopped

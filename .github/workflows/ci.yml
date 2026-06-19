@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    name: Lint & validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile all Python sources
+        run: |
+          python -m py_compile $(git ls-files '*.py')
+
+      - name: Install lint deps
+        run: pip install ruff pyyaml
+
+      - name: Ruff (non-blocking style report)
+        run: ruff check . || true
+
+      - name: Validate YAML (compose + ground truth)
+        run: |
+          python - <<'PY'
+          import yaml, glob, sys
+          for f in glob.glob("**/*.yml", recursive=True) + glob.glob("**/*.yaml", recursive=True):
+              if "wazuh-core" in f:
+                  continue
+              try:
+                  list(yaml.safe_load_all(open(f)))
+              except Exception as e:
+                  print(f"::error file={f}::{e}")
+                  sys.exit(1)
+          print("YAML OK")
+          PY
+
+      - name: Shellcheck
+        uses: ludeeus/action-shellcheck@master
+        with:
+          scandir: ./scripts
+        continue-on-error: true
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure no .env or keys are tracked
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$|\.pem$|\.key$'; then
+            echo "::error::Secret-like files are tracked. Remove them."
+            exit 1
+          fi
+          echo "No tracked secrets."

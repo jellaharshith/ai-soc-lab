@@ -1,0 +1,10 @@
+# NOTE: This file is intentionally minimal.
+# The lab is composed from TWO files at runtime (see Makefile):
+#   1. wazuh-core/single-node/docker-compose.yml  (fetched by `make fetch`)
+#   2. docker-compose.override.yml                (our services: victim, AI, MCP, UI)
+#
+# Run `make fetch` then `make up` — never `docker-compose up` directly from here.
+# This file exists only so docker-compose auto-discovery doesn't complain.
+
+version: "3.9"
+services: {}

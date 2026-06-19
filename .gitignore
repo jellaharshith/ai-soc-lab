@@ -1,0 +1,30 @@
+# ---- secrets / local config (NEVER commit) ----
+.env
+.env.local
+*.key
+*.pem
+*.crt
+!.env.example
+
+# ---- fetched Wazuh core (recreate with `make fetch`) ----
+/wazuh-core/
+
+# ---- python ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# ---- runtime data ----
+data/
+eval/triage_results.json
+
+# ---- macOS ----
+.DS_Store
+._*
+
+# Note: lab/attacks/wordlists/passwords.txt IS committed — it's a tiny demo list of
+# common passwords for the brute-force sim (same throwaway creds baked into the
+# victim Dockerfiles). No real secrets live in this repo.
